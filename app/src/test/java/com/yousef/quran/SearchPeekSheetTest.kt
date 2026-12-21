@@ -97,6 +97,11 @@ class SearchPeekSheetTest {
         longable[0].performSemanticsAction(SemanticsActions.OnLongClick)
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
         println("PEEK after long click, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
+        try {
+            println("PEEK tree=" + rule.onAllNodes(isRoot())[0].printToString(maxDepth = 12).replace("\n", " / "))
+        } catch (e: Throwable) {
+            println("PEEK tree dump failed: " + e.message)
+        }
 
         val until2 = System.currentTimeMillis() + 10_000
         var open = rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes()
