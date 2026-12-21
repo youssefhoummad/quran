@@ -138,8 +138,12 @@ object MushafPages {
         val shortShare = shortShare()
         val scaleCentred = lineScale()
         val centredPage = isCentredPage(pageNumber)
-        val sx = width / pw
-        val sy = height / ph
+        // One factor for both axes. Scaling x and y separately (width/571 vs height/814) stretches the
+        // page on a tall phone - 1080x2400 gave 1.89 across and 2.95 down, so every word came out thin
+        // and tall and the lines crowded. The page keeps its printed 571:814 shape and is centred.
+        val s = minOf(width / pw, height / ph)
+        val ox = (width - pw * s) / 2f
+        val oy = (height - ph * s) / 2f
 
         val logOnce = synchronized(logged) { logged.add(pageNumber) }
         if (logOnce) {
@@ -148,11 +152,12 @@ object MushafPages {
             }.getOrNull() ?: "?"
             Log.i(TAG, "draw v=$version page=$pageNumber font=${fontAsset(page.fontRange)} " +
                 "typeface=${body.typeface} body=${body.textSize} lines=${page.items.size} " +
-                "canvas=${width.toInt()}x${height.toInt()} sx=%.3f sy=%.3f".format(sx, sy))
+                "canvas=${width.toInt()}x${height.toInt()} scale=%.3f".format(s))
         }
 
         nc.save()
-        nc.scale(sx, sy)
+        nc.translate(ox, oy)
+        nc.scale(s, s)
         for ((i, item) in page.items.withIndex()) {
             val yc = page.top + i * page.pitch
             val paint = if (item.basmala) bas else body
