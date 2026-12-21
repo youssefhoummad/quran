@@ -8,6 +8,10 @@ on:
 jobs:
   shots:
     runs-on: ubuntu-latest
+    # This runner has no KVM, so the emulator runs on a software CPU. Slow, but it is a real
+    # Android 14 renderer with the real fonts, which is the whole point.
+    env:
+      ANDROID_I_WANT_MY_TCG: 'yes'
     steps:
       - uses: actions/checkout@v4
 
@@ -18,6 +22,9 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      - name: Build the app and the test before the emulator starts
+        run: ./gradlew --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
+
       - name: Screenshot the printed pages on a phone-shaped emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -25,12 +32,14 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-boot-timeout: 1800
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel off
           script: |
             set -x
             adb shell wm size 1080x2400
             adb shell wm density 440
             adb shell settings put system font_scale 1.0
+            adb shell getprop ro.build.version.release
             adb logcat -c
             ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace
             adb logcat -d -s MushafPage:* AndroidRuntime:E > logcat.txt || true
@@ -47,3 +56,4 @@ jobs:
           path: |
             shots
             logcat.txt
+            app/build/reports/androidTests
