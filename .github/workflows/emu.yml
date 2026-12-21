@@ -47,8 +47,7 @@ jobs:
             # takes its external files (and the screenshots) with it
             adb install -r app/build/outputs/apk/debug/app-debug.apk
             adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -e class com.yousef.quran.PageShotsTest \
-              com.yousef.quran.test/androidx.test.runner.AndroidJUnitRunner
+            adb shell am instrument -w -e class com.yousef.quran.PageShotsTest com.yousef.quran.test/androidx.test.runner.AndroidJUnitRunner
             sleep 2
             adb logcat -d -s MushafPage:* > logcat.txt || true
             mkdir -p shots
