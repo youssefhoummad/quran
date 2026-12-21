@@ -73,12 +73,28 @@ class SearchPeekSheetTest {
         rule.onAllNodesWithContentDescription("بحث")[0].performClick()
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(400); rule.waitForIdle()
 
-        rule.onNode(hasSetTextAction()).performTextInput("الرحمن")
+        val field = rule.onNode(hasSetTextAction())
+        field.performClick()
+        rule.waitForIdle()
+        field.performTextInput("الرحمن")
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(1500); rule.waitForIdle()
 
-        val rows = rule.onAllNodesWithText("الآية", substring = true).fetchSemanticsNodes()
+        // The full text is loaded off the main thread, so the first search can land a few seconds late.
+        val until = System.currentTimeMillis() + 120_000
+        var rows = rule.onAllNodesWithText("الآية", substring = true).fetchSemanticsNodes()
+        while (rows.isEmpty() && System.currentTimeMillis() < until) {
+            Thread.sleep(250); rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); rule.waitForIdle()
+            rows = rule.onAllNodesWithText("الآية", substring = true).fetchSemanticsNodes()
+        }
+        if (rows.isEmpty()) {
+            val seen = rule.onAllNodes(androidx.compose.ui.test.hasText("", substring = true)).fetchSemanticsNodes()
+                .mapNotNull { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString(" | ") }
+            println("PEEK no rows; texts on screen: " + seen.take(20))
+        }
         assertTrue("the search returned rows", rows.isNotEmpty())
-        rule.onAllNodesWithText("الآية", substring = true)[0].performTouchInput { longClick() }
+        // Hold the first result: the sheet under test.
+        val rowCentre = rows[0].boundsInRoot.center
+        rule.onAllNodes(isRoot())[0].performTouchInput { longClick(rowCentre) }
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); rule.waitForIdle()
         shot("render-0.1.98-search-peek-sheet.png")
 
