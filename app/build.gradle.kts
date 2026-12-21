@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application") version "8.13.2"
     id("org.jetbrains.kotlin.android") version "2.2.21"
@@ -23,7 +25,7 @@ android {
     // A real release key is used when keystore.properties exists next to settings.gradle.kts (never commit it or the
     // keystore); without it the release build falls back to the debug key, as before, so it still installs over a debug build.
     val keystoreFile = rootProject.file("keystore.properties")
-    val keystoreProps = java.util.Properties().apply { if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) } }
+    val keystoreProps = Properties().apply { if (keystoreFile.exists()) keystoreFile.inputStream().use { load(it) } }
     signingConfigs {
         if (keystoreFile.exists()) {
             create("release") {
