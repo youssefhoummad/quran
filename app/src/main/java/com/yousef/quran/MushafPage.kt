@@ -1,6 +1,8 @@
 package com.yousef.quran
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.Typeface
@@ -15,14 +17,11 @@ import org.json.JSONObject
 /**
  * The printed mushaf page, drawn from the KFGQPC Warsh page-glyph fonts.
  *
- * The geometry is the printed page's: 571 x 814, a 476 px column ending at x = 550, body type
- * 29.2 px, and per page the first line's centre and the pitch measured off the printed page.
- *
- * A line is measured by its INK, not by its advances: the printed page's glyphs overlap slightly,
- * so an advance sum is wider than the ink and scaling by it under-condenses the line and makes the
- * letters run together. The ink width is what the proof renderer scaled, and it is what is scaled
- * here - one horizontal scale for the whole line, glyph shapes and positions together, so the joins
- * inside a word stay exactly as the font drew them.
+ * A line is not drawn straight onto the page: it is set at the font's natural advances into its own
+ * small bitmap, the bitmap is cropped to the line's ink and scaled horizontally as a picture, and
+ * that picture is placed on the page. This is exactly how the approved proof renders were made -
+ * the joins inside a word are the font's own, and the horizontal scale is applied once, to the
+ * finished line, never to the glyphs one by one.
  */
 object MushafPages {
 
@@ -39,6 +38,7 @@ object MushafPages {
     private var pages: List<Page>? = null
     private var layout: JSONObject? = null
     private val faces = HashMap<Int, Typeface>()
+    private val lineCache = HashMap<Long, Bitmap>()
 
     private const val ASSET = "mushaf-pages.json"
     private const val BASMALA = '\uF8DD'
@@ -84,6 +84,20 @@ object MushafPages {
     fun pageWidth(): Float = layout?.optDouble("page_w", 571.0)?.toFloat() ?: 571.0f
     fun pageHeight(): Float = layout?.optDouble("page_h", 814.0)?.toFloat() ?: 814.0f
     fun isCentredPage(p: Int): Boolean = p == 1 || p == 2
+
+    /** The line set at natural advances, cropped to its ink. Cached per text and paint size. */
+    fun lineBitmap(text: String, paint: Paint, key: Long): Bitmap = synchronized(lineCache) {
+        lineCache.getOrPut(key) {
+            val box = Rect()
+            paint.getTextBounds(text, 0, text.length, box)
+            val w = (box.width() + 4).coerceAtLeast(1)
+            val h = (box.height() + 4).coerceAtLeast(1)
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            val c = AndroidCanvas(bmp)
+            c.drawText(text, 2f - box.left, 2f - box.top, paint)
+            bmp
+        }
+    }
 }
 
 @Composable
@@ -122,23 +136,6 @@ fun MushafPageView(
         val centredPage = MushafPages.isCentredPage(pageNumber)
         val sx = size.width / pw
         val sy = size.height / ph
-        val box = Rect()
-
-        fun drawRun(nc: android.graphics.Canvas, paint: Paint, text: String, yc: Float, full: Boolean) {
-            paint.getTextBounds(text, 0, text.length, box)
-            val ink = box.width().toFloat().coerceAtLeast(1f)
-            val factor = if (full) col / ink else scaleCentred
-            val width = ink * factor
-            val left = if (full) right - width else (pw - width) / 2f
-            // centre the run on its ink, exactly as the proof renderer centred its strip
-            val baseline = yc - (box.top + box.bottom) / 2f
-            nc.save()
-            // place the ink's own left edge on the target left edge, then scale the run once
-            nc.translate(left - box.left * factor, baseline)
-            nc.scale(factor, 1f)
-            nc.drawText(text, 0f, 0f, paint)
-            nc.restore()
-        }
 
         drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
@@ -146,15 +143,15 @@ fun MushafPageView(
             nc.scale(sx, sy)
             for ((i, item) in page.items.withIndex()) {
                 val yc = page.top + i * page.pitch
-                if (item.basmala) {
-                    drawRun(nc, bas, item.glyphs, yc, full = false)
-                    continue
-                }
+                val paint = if (item.basmala) bas else body
                 val text = item.glyphs
-                body.getTextBounds(text, 0, text.length, box)
-                val ink = box.width().toFloat()
-                val centred = centredPage || ink < shortShare * col
-                drawRun(nc, body, text, yc, full = !centred)
+                val key = (text.hashCode().toLong() shl 24) xor (paint.textSize.toLong() shl 12) xor page.fontRange.toLong()
+                val bmp = MushafPages.lineBitmap(text, paint, key)
+                val full = !item.basmala && !centredPage && bmp.width >= shortShare * col
+                val target = if (full) col else bmp.width * scaleCentred
+                val left = if (full) right - target else (pw - target) / 2f
+                val dst = android.graphics.RectF(left, yc - bmp.height / 2f, left + target, yc + bmp.height / 2f)
+                nc.drawBitmap(bmp, null, dst, null)
             }
             nc.restore()
         }
