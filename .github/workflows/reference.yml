@@ -18,8 +18,6 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
-
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
@@ -56,7 +54,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create ref-1 warsh-reference.apk \
-            --title "تطبيق المرجع وحي — للcomparison فقط" \
+            --title "تطبيق المرجع وحي — للمقارنة فقط" \
             --notes "نسخة مبنية من كود التطبيق المرجعي كما هو، ليقارنها مع المصحف الورقي. ليست تحديثا لتطبيقنا." \
             --prerelease \
             --target "$GITHUB_SHA" || gh release upload ref-1 warsh-reference.apk --clobber
