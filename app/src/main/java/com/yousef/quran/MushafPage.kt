@@ -43,6 +43,7 @@ object MushafPages {
     private const val ASSET = "mushaf-pages.json"
     private const val BASMALA = '\uF8DD'
     private const val TAG = "MushafPage"
+    private const val GRID_ROWS = 15
 
     @Synchronized
     fun load(context: Context) {
@@ -107,7 +108,9 @@ object MushafPages {
         val maxW = w - 2f * mx
         val top = h * 0.055f
         val bottom = h * 0.935f
-        val rows = page.items.size.coerceAtLeast(1)
+        // A fixed grid of fifteen rows, counted from the top: a page with fewer lines keeps them at
+        // the top and leaves the rest blank, exactly as his printed pages do (page 1 and page 604).
+        val rows = GRID_ROWS
         val rowH = (bottom - top) / rows
 
         val right = inkPaint(context, page.fontRange, Paint.Align.RIGHT)
@@ -187,7 +190,7 @@ object MushafPages {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }.getOrNull() ?: "?"
             Log.i(TAG, "draw v=$version page=$pageNumber font=${fontAsset(page.fontRange)} " +
-                "rows=$rows size=%.2f steps=$steps converged=$converged rowH=%.2f " +
+                "grid=$rows lines=${page.items.size} size=%.2f steps=$steps converged=$converged rowH=%.2f " +
                 "stretched=$stretched centred=$centred basmala=$basmalas canvas=${width.toInt()}x${height.toInt()}"
                     .format(size, rowH))
         }
