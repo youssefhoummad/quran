@@ -402,6 +402,8 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
     // rememberSaveable keeps the open menu and settings screen across rotation.
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     var showSettings by rememberSaveable { mutableStateOf(false) }
+    // The printed mushaf pages (the 15 build): the KFGQPC page-glyph fonts, drawn on the page's own grid.
+    var showPrintedPages by rememberSaveable { mutableStateOf(false) }
     var showDataSource by rememberSaveable { mutableStateOf(false) }
     var showAudioNote by rememberSaveable { mutableStateOf(false) }
     var speechPackNote by rememberSaveable { mutableStateOf("") }
@@ -1754,6 +1756,9 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
                                             }
                                         })
                                     DropdownMenuItem(modifier = Modifier.padding(vertical = 3.dp), contentPadding = PaddingValues(horizontal = 18.dp),
+                                        text = { Text("الصفحات المطبوعة") }, leadingIcon = { GearGlyph(pal.accent, Modifier.size(22.dp)) },
+                                        onClick = { menuExpanded = false; showPrintedPages = true })
+                                    DropdownMenuItem(modifier = Modifier.padding(vertical = 3.dp), contentPadding = PaddingValues(horizontal = 18.dp),
                                         text = { Text("الإعدادات") }, leadingIcon = { GearGlyph(pal.accent, Modifier.size(22.dp)) },
                                         onClick = { menuExpanded = false; showSettings = true })
                                 }
@@ -2212,6 +2217,25 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
                         }
                     }
                         }
+                }
+            }
+        }
+    }
+    if (showPrintedPages) {
+        val printedPager = rememberPagerState(initialPage = (selectedPage - 1).coerceIn(0, 603), pageCount = { 604 })
+        Surface(Modifier.fillMaxSize(), color = pal.bg) {
+            Box(Modifier.fillMaxSize()) {
+                HorizontalPager(state = printedPager, modifier = Modifier.fillMaxSize()) { index ->
+                    MushafPageView(
+                        context = context,
+                        pageNumber = index + 1,
+                        modifier = Modifier.fillMaxSize().padding(4.dp)
+                    )
+                }
+                Surface(shape = CircleShape, color = pal.surface,
+                    modifier = Modifier.align(Alignment.TopStart).padding(12.dp).size(44.dp)
+                        .clickable { showPrintedPages = false }) {
+                    Box(contentAlignment = Alignment.Center) { Text("✕", color = pal.accent, fontSize = 20.sp) }
                 }
             }
         }

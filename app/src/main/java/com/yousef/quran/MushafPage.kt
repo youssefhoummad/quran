@@ -123,12 +123,11 @@ fun MushafPageView(
             val nc = canvas.nativeCanvas
             nc.save()
             nc.scale(sx, sy)
-            val centredBasmala = pageNumber == 1 || pageNumber == 2
             for ((i, item) in page.items.withIndex()) {
                 val yc = centres[i]
                 if (item.basmala) {
                     val w = bas.measureText(item.glyphs)
-                    val x = if (centredBasmala) (571f - w) / 2f else 550f - w
+                    val x = (571f - w) / 2f
                     nc.drawText(item.glyphs, x, yc - (bas.ascent() + bas.descent()) / 2f, bas)
                     continue
                 }
