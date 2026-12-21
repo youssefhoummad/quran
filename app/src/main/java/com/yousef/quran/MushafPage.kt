@@ -4,7 +4,6 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas as AndroidCanvas
 import android.graphics.Paint
-import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.Log
 import androidx.compose.foundation.Canvas
@@ -18,11 +17,11 @@ import org.json.JSONObject
 /**
  * The printed mushaf page, drawn from the KFGQPC Warsh page-glyph fonts.
  *
- * A line is not drawn straight onto the page: it is set at the font's natural advances into its own
- * small bitmap, the bitmap is cropped to the line's ink and scaled horizontally as a picture, and
- * that picture is placed on the page. This is exactly how the approved proof renders were made -
- * the joins inside a word are the font's own, and the horizontal scale is applied once, to the
- * finished line, never to the glyphs one by one.
+ * The layout is the one the reference Warsh mushaf app uses, which he asked for by name: the page
+ * fills the view, the margins and rows come from the view itself, one text size is chosen for the
+ * whole page so the longest line fits, and every full line is stretched from the right margin to
+ * fill the column exactly. The line division, the glyph strings and the page fonts are ours and
+ * are untouched.
  */
 object MushafPages {
 
@@ -39,8 +38,6 @@ object MushafPages {
     private var pages: List<Page>? = null
     private var layout: JSONObject? = null
     private val faces = HashMap<Int, Typeface>()
-    private val paints = HashMap<Int, Array<Paint>>()
-    private val lineCache = HashMap<Long, Bitmap>()
     private val logged = HashSet<Int>()
 
     private const val ASSET = "mushaf-pages.json"
@@ -78,109 +75,122 @@ object MushafPages {
         faces.getOrPut(range) { Typeface.createFromAsset(context.assets, fontAsset(range)) }
     }
 
-    fun body(): Float = layout?.optDouble("body", 29.2)?.toFloat() ?: 29.2f
     fun basSize(): Float = layout?.optDouble("bas_size", 35.0)?.toFloat() ?: 35.0f
-    fun lineScale(): Float = layout?.optDouble("line_scale", 0.918)?.toFloat() ?: 0.918f
     fun shortShare(): Float = layout?.optDouble("short_share", 0.80)?.toFloat() ?: 0.80f
-    fun column(): Float = layout?.optDouble("width", 476.0)?.toFloat() ?: 476.0f
-    fun rightEdge(): Float = layout?.optDouble("right", 550.0)?.toFloat() ?: 550.0f
-    fun pageWidth(): Float = layout?.optDouble("page_w", 571.0)?.toFloat() ?: 571.0f
-    fun pageHeight(): Float = layout?.optDouble("page_h", 814.0)?.toFloat() ?: 814.0f
     fun isCentredPage(p: Int): Boolean = p == 1 || p == 2
 
-    private fun paintsFor(context: Context, range: Int): Array<Paint> = synchronized(paints) {
-        paints.getOrPut(range) {
-            val f = face(context, range)
-            val b = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = f
-                textSize = body()
-                color = android.graphics.Color.BLACK
-            }
-            val s = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                typeface = f
-                textSize = basSize()
-                color = android.graphics.Color.BLACK
-            }
-            arrayOf(b, s)
+    private fun inkPaint(context: Context, range: Int, align: Paint.Align): Paint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = face(context, range)
+            color = android.graphics.Color.BLACK
+            textAlign = align
         }
-    }
 
-    /** The line set at natural advances, cropped to its ink. Cached per text and paint size. */
-    fun lineBitmap(text: String, paint: Paint, key: Long): Bitmap = synchronized(lineCache) {
-        lineCache.getOrPut(key) {
-            val box = Rect()
-            paint.getTextBounds(text, 0, text.length, box)
-            val w = (box.width() + 4).coerceAtLeast(1)
-            val h = (box.height() + 4).coerceAtLeast(1)
-            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
-            val c = AndroidCanvas(bmp)
-            c.drawText(text, 2f - box.left, 2f - box.top, paint)
-            bmp
-        }
+    /** The digits of the page number, as the mushaf prints them. */
+    fun arabicDigits(n: Int): String {
+        val sb = StringBuilder()
+        for (c in n.toString()) sb.append(if (c in '0'..'9') ('\u0660' + (c - '0')) else c)
+        return sb.toString()
     }
 
     /**
-     * Draws one page into [nc] filling [width] x [height]. This is the whole of the printed-page
-     * drawing, and it is the only place it happens - the composable below calls it, and so does the
-     * instrumented screenshot test, so a screenshot proves what the app itself draws.
+     * Draws one page into [nc], filling [width] x [height] - the whole view, no page rectangle and
+     * no aspect ratio of its own.
      */
-    fun drawPage(
-        nc: AndroidCanvas,
-        context: Context,
-        pageNumber: Int,
-        width: Float,
-        height: Float,
-        uniform: Boolean = true,
-    ) {
+    fun drawPage(nc: AndroidCanvas, context: Context, pageNumber: Int, width: Float, height: Float) {
         load(context)
         val page = page(pageNumber) ?: return
-        val p = paintsFor(context, page.fontRange)
-        val body = p[0]
-        val bas = p[1]
 
-        val pw = pageWidth()
-        val ph = pageHeight()
-        val col = column()
-        val right = rightEdge()
-        val shortShare = shortShare()
-        val scaleCentred = lineScale()
+        val w = width
+        val h = height
+        val mx = w * 0.05f
+        val maxW = w - 2f * mx
+        val top = h * 0.055f
+        val bottom = h * 0.935f
+        val rows = page.items.size.coerceAtLeast(1)
+        val rowH = (bottom - top) / rows
+
+        val right = inkPaint(context, page.fontRange, Paint.Align.RIGHT)
+        val centre = inkPaint(context, page.fontRange, Paint.Align.CENTER)
+        val bas = inkPaint(context, page.fontRange, Paint.Align.CENTER)
+
+        // One size for the whole page: start tall and come down until the longest line fits.
+        var size = rowH * 0.95f
+        right.textSize = size
+        var steps = 0
+        while (steps < 300) {
+            var fits = true
+            for (item in page.items) {
+                if (item.basmala) continue
+                if (right.measureText(item.glyphs.reversed()) > maxW) {
+                    fits = false
+                    break
+                }
+            }
+            if (fits) break
+            size *= 0.97f
+            right.textSize = size
+            steps++
+        }
+        val converged = steps < 300
+
         val centredPage = isCentredPage(pageNumber)
-        // One factor for both axes. Scaling x and y separately (width/571 vs height/814) stretches the
-        // page on a tall phone - 1080x2400 gave 1.89 across and 2.95 down, so every word came out thin
-        // and tall and the lines crowded. The page keeps its printed 571:814 shape and is centred.
-        val s = if (uniform) minOf(width / pw, height / ph) else width / pw
-        val ox = if (uniform) (width - pw * s) / 2f else 0f
-        val oy = if (uniform) (height - ph * s) / 2f else 0f
-        val sy = if (uniform) s else height / ph
+        val shortShare = shortShare()
+        var stretched = 0
+        var centred = 0
+        var basmalas = 0
 
-        val logOnce = synchronized(logged) { logged.add(pageNumber * 10 + if (uniform) 0 else 1) }
+        for ((i, item) in page.items.withIndex()) {
+            val cy = top + i * rowH + rowH / 2f
+            // the published glyph strings are in logical order; the page fonts are visual order,
+            // so the run is reversed before it is set - exactly as the proof renderer did
+            val line = item.glyphs.reversed()
+            if (item.basmala) {
+                var bs = rowH * 0.34f
+                bas.textSize = bs
+                var g = 0
+                while (bas.measureText(line) > maxW * 0.92f && g < 200) {
+                    bs *= 0.96f
+                    bas.textSize = bs
+                    g++
+                }
+                nc.drawText(line, w / 2f, cy + bs * 0.30f, bas)
+                basmalas++
+                continue
+            }
+            val baseline = cy + size * 0.32f
+            val lineWidth = right.measureText(line)
+            if (centredPage || lineWidth < shortShare * maxW) {
+                centre.textSize = size
+                nc.drawText(line, w / 2f, baseline, centre)
+                centred++
+            } else if (lineWidth > 0f) {
+                nc.save()
+                nc.scale(maxW / lineWidth, 1f, w - mx, baseline)
+                nc.drawText(line, w - mx, baseline, right)
+                nc.restore()
+                stretched++
+            }
+        }
+
+        val numPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = android.graphics.Color.BLACK
+            textAlign = Paint.Align.CENTER
+            typeface = Typeface.DEFAULT
+            textSize = h * 0.022f
+        }
+        nc.drawText(arabicDigits(pageNumber), w / 2f, h * 0.968f, numPaint)
+
+        val logOnce = synchronized(logged) { logged.add(pageNumber) }
         if (logOnce) {
             val version = runCatching {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }.getOrNull() ?: "?"
             Log.i(TAG, "draw v=$version page=$pageNumber font=${fontAsset(page.fontRange)} " +
-                "typeface=${body.typeface} body=${body.textSize} lines=${page.items.size} " +
-                "canvas=${width.toInt()}x${height.toInt()} uniform=$uniform scale=%.3f sy=%.3f".format(s, sy))
+                "rows=$rows size=%.2f steps=$steps converged=$converged rowH=%.2f " +
+                "stretched=$stretched centred=$centred basmala=$basmalas canvas=${width.toInt()}x${height.toInt()}"
+                    .format(size, rowH))
         }
-
-        nc.save()
-        nc.translate(ox, oy)
-        nc.scale(s, sy)
-        for ((i, item) in page.items.withIndex()) {
-            val yc = page.top + i * page.pitch
-            val paint = if (item.basmala) bas else body
-            // the published glyph strings are in logical order; the page fonts are visual order,
-            // so the run is reversed before it is set - exactly as the proof renderer did
-            val text = item.glyphs.reversed()
-            val key = (text.hashCode().toLong() shl 24) xor (paint.textSize.toLong() shl 12) xor page.fontRange.toLong()
-            val bmp = lineBitmap(text, paint, key)
-            val full = !item.basmala && !centredPage && bmp.width >= shortShare * col
-            val target = if (full) col else bmp.width * scaleCentred
-            val left = if (full) right - target else (pw - target) / 2f
-            val dst = android.graphics.RectF(left, yc - bmp.height / 2f, left + target, yc + bmp.height / 2f)
-            nc.drawBitmap(bmp, null, dst, null)
-        }
-        nc.restore()
     }
 }
 

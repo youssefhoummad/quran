@@ -26,8 +26,7 @@ class PageShotsTest {
 
     @Test
     fun shootPages() {
-        val inst = InstrumentationRegistry.getInstrumentation()
-        val ctx = inst.targetContext
+        val ctx = InstrumentationRegistry.getInstrumentation().targetContext
         val dm = ctx.resources.displayMetrics
         val w = dm.widthPixels.toFloat()
         val h = dm.heightPixels.toFloat()
@@ -35,17 +34,15 @@ class PageShotsTest {
         out.mkdirs()
         Log.i("MushafPage", "SHOT start ${w.toInt()}x${h.toInt()} density=${dm.densityDpi} dir=${out.absolutePath}")
         for (p in intArrayOf(1, 2, 4, 604)) {
-            for (uniform in booleanArrayOf(true, false)) {
-                val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
-                val c = Canvas(bmp)
-                c.drawColor(android.graphics.Color.WHITE)
-                MushafPages.drawPage(c, ctx, p, w, h, uniform)
-                val name = if (uniform) "page-$p.png" else "page-$p-before.png"
-                FileOutputStream(File(out, name)).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                val published = publish(ctx, bmp, name)
-                Log.i("MushafPage", "SHOT page=$p uniform=$uniform file=${out.absolutePath}/$name published=$published")
-                bmp.recycle()
-            }
+            val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+            val c = Canvas(bmp)
+            c.drawColor(0xFFFFFDF6.toInt())
+            MushafPages.drawPage(c, ctx, p, w, h)
+            val name = "page-$p.png"
+            FileOutputStream(File(out, name)).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            val published = publish(ctx, bmp, name)
+            Log.i("MushafPage", "SHOT page=$p file=${out.absolutePath}/$name published=$published")
+            bmp.recycle()
         }
     }
 
