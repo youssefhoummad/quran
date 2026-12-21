@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -92,14 +91,11 @@ class SearchPeekSheetTest {
         }
         assertTrue("the search returned rows", rows.isNotEmpty())
 
-        // Hold the first result: that is the sheet under test. The row merges its click and long-click actions.
-        val longable = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes()
-        println("PEEK nodesWithLongClick=" + longable.size)
+        // Hold the first result: that is the sheet under test.
         val row = rule.onAllNodesWithText("الآية", substring = true)[0]
         println("PEEK rowBounds=" + row.fetchSemanticsNodes()[0].boundsInRoot)
         try {
-            rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))[0]
-                .performSemanticsAction(SemanticsActions.OnLongClick)
+            row.performSemanticsAction(SemanticsActions.OnLongClick)
             println("PEEK semantics long click sent")
         } catch (e: Throwable) {
             println("PEEK semantics long click failed: " + e.message)
