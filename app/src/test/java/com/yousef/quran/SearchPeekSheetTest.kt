@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -92,6 +93,9 @@ class SearchPeekSheetTest {
 
         // Hold the first result: that is the sheet under test.
         val row = rule.onAllNodesWithText("الآية", substring = true)[0]
+        val longable = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes()
+        println("PEEK nodesWithOnLongClick=" + longable.size)
+        longable.forEachIndexed { i, n -> println("PEEK longable[$i]=" + n.boundsInRoot) }
         println("PEEK rowBounds=" + rows[0].boundsInRoot)
         try {
             row.performSemanticsAction(SemanticsActions.OnLongClick)
