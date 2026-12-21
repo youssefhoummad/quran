@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.QuranNative" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <!-- The app background of the light theme. MainActivity sets the real colour for the chosen theme at start. -->
+        <item name="android:navigationBarColor">#FFFDFBF7</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
+    </style>
+</resources>

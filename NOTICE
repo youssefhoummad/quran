@@ -1,0 +1,26 @@
+This project includes icon outlines from Lucide (https://lucide.dev), version 0.460.0.
+They are used as SVG path data in app/src/main/java/com/yousef/quran/MainActivity.kt:
+mic, brain, settings, heart, search, x, play, ellipsis-vertical, lightbulb, arrow-left, arrow-right.
+
+ISC License
+
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
+The Warsh font (UthmanicWarsh-v-3.0.ttf), the Warsh Quran text (warsh-quran.json) and the word-gloss and surah-theme data
+(word-glosses.json, surah-info.json.gz) ARE bundled in this app's assets. The font and the text are KFGQPC publications
+(King Fahd Glorious Quran Printing Complex); the official download page identifies the rights holder but does not give a
+redistribution licence for embedding them in an app. The gloss and theme data come from Quranpedia texts (al-Siraj by
+al-Khudayri, al-Tibyan by Ibn al-Ha'im). Obtain written permission or a licence from each rights holder before publishing
+this app publicly. Recitation audio is streamed from MP3Quran.net and is not bundled.

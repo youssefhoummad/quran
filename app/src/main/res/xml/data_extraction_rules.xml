@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  What leaves the phone: the reader's own state (bookmarks, the saved reading position, settings) stays in the backup.
+  The font copy does not: it ships inside the app, so a backup copy of it is only size and staleness. The crash log does
+  not either: it is a local diagnostic.
+  The downloaded recitations under audio/ do not either: they are large and can be downloaded again.
+  Both rules - cloud backup and device transfer - exclude the same paths.
+-->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="UthmanicWarsh-v-3.0.ttf" />
+        <exclude domain="file" path="UthmanicWarsh-v-3.0.ttf.tmp" />
+        <exclude domain="file" path="audio" />
+        <exclude domain="file" path="crash.log" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="UthmanicWarsh-v-3.0.ttf" />
+        <exclude domain="file" path="UthmanicWarsh-v-3.0.ttf.tmp" />
+        <exclude domain="file" path="audio" />
+        <exclude domain="file" path="crash.log" />
+    </device-transfer>
+</data-extraction-rules>
