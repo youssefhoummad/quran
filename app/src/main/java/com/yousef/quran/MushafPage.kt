@@ -33,6 +33,7 @@ object MushafPages {
         val top: Float,
         val pitch: Float,
         val items: List<Item>,
+        val centred: Set<Int>,
     )
 
     private var pages: List<Page>? = null
@@ -61,8 +62,11 @@ object MushafPages {
                 val s = raw.getString(j)
                 items.add(if (s == "B") Item(true, BASMALA.toString()) else Item(false, s))
             }
+            val cen = HashSet<Int>()
+            val carr = o.optJSONArray("c")
+            if (carr != null) for (k in 0 until carr.length()) cen.add(carr.getInt(k))
             list.add(Page(o.getInt("p"), o.getInt("f"), o.getDouble("top").toFloat(),
-                o.getDouble("pitch").toFloat(), items))
+                o.getDouble("pitch").toFloat(), items, cen))
         }
         pages = list
     }
@@ -77,8 +81,6 @@ object MushafPages {
     }
 
     fun basSize(): Float = layout?.optDouble("bas_size", 35.0)?.toFloat() ?: 35.0f
-    fun shortShare(): Float = layout?.optDouble("short_share", 0.80)?.toFloat() ?: 0.80f
-    fun isCentredPage(p: Int): Boolean = p == 1 || p == 2
 
     private fun inkPaint(context: Context, range: Int, align: Paint.Align): Paint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -137,8 +139,6 @@ object MushafPages {
         }
         val converged = steps < 300
 
-        val centredPage = isCentredPage(pageNumber)
-        val shortShare = shortShare()
         var stretched = 0
         var centred = 0
         var basmalas = 0
@@ -163,7 +163,7 @@ object MushafPages {
             }
             val baseline = cy + size * 0.32f
             val lineWidth = right.measureText(line)
-            if (centredPage || lineWidth < shortShare * maxW) {
+            if (i in page.centred) {
                 centre.textSize = size
                 nc.drawText(line, w / 2f, baseline, centre)
                 centred++
