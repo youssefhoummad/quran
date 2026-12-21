@@ -91,34 +91,12 @@ class SearchPeekSheetTest {
         }
         assertTrue("the search returned rows", rows.isNotEmpty())
 
-        // Hold the first result: that is the sheet under test.
-        val row = rule.onAllNodesWithText("الآية", substring = true)[0]
-        val longable = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes()
-        println("PEEK nodesWithOnLongClick=" + longable.size)
-        longable.forEachIndexed { i, n -> println("PEEK longable[$i]=" + n.boundsInRoot) }
-        println("PEEK rowBounds=" + rows[0].boundsInRoot)
-        try {
-            row.performSemanticsAction(SemanticsActions.OnLongClick)
-            println("PEEK semantics long click sent")
-        } catch (e: Throwable) {
-            println("PEEK semantics long click failed: " + e.message)
-        }
+        // Hold the first result. The row that carries the long-click action is the Surface, not the label inside it.
+        val longable = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
+        println("PEEK nodesWithOnLongClick=" + longable.fetchSemanticsNodes().size)
+        longable[0].performSemanticsAction(SemanticsActions.OnLongClick)
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
-        println("PEEK after semantics, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
-        if (rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().isEmpty()) {
-            val c = rows[0].boundsInRoot.center
-            // Hold it by hand on a frozen clock: the test clock's own long click does not reach a row inside the list.
-            rule.mainClock.autoAdvance = false
-            rule.onAllNodes(isRoot())[0].performTouchInput {
-                down(c)
-                advanceEventTime(700)
-                up()
-            }
-            rule.mainClock.advanceTimeBy(1200)
-            rule.mainClock.autoAdvance = true
-            rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
-            println("PEEK after held press, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
-        }
+        println("PEEK after long click, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
 
         val until2 = System.currentTimeMillis() + 10_000
         var open = rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes()
