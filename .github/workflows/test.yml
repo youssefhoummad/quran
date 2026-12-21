@@ -2,6 +2,11 @@ name: tests
 
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: 'Gradle --tests filter (empty runs the whole suite)'
+        required: false
+        default: ''
   push:
     branches: ['wip-*']
 
@@ -21,7 +26,11 @@ jobs:
       - name: Unit tests (Robolectric, real Compose screens)
         run: |
           sudo mkdir -p /downloads && sudo chown "$(id -u):$(id -g)" /downloads
-          ./gradlew --no-daemon testDebugUnitTest
+          if [ -n "${{ inputs.tests }}" ]; then
+            ./gradlew --no-daemon testDebugUnitTest --tests "${{ inputs.tests }}"
+          else
+            ./gradlew --no-daemon testDebugUnitTest
+          fi
 
       - name: Upload reports
         if: always()

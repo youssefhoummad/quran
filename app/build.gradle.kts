@@ -13,8 +13,8 @@ android {
         applicationId = "com.yousef.quran"
         minSdk = 31
         targetSdk = 36
-        versionCode = 97
-        versionName = "0.1.97"
+        versionCode = 98
+        versionName = "0.1.98"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21

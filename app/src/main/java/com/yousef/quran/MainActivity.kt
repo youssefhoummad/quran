@@ -3570,8 +3570,15 @@ private fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, o
         WindowSurface(win, "", bottomPad = 0.dp) {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 Column(Modifier.fillMaxWidth().heightIn(max = halfScreen).padding(start = 22.dp, end = 22.dp, bottom = 8.dp)) {
-                    Text("${target.surahName} - الآية ${westernNumber(target.number)}", color = pal.accent, fontSize = 15.sp,
-                        fontWeight = FontWeight.Bold, fontFamily = AppType.ui)
+                    // Her change: the sheet's one action now sits at the top, on the left edge of the sheet (the end side in
+                    // RTL, not the start side), under the name «فتح الصفحة». The header keeps the start side.
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text("${target.surahName} - الآية ${westernNumber(target.number)}", color = pal.accent, fontSize = 15.sp,
+                            fontWeight = FontWeight.Bold, fontFamily = AppType.ui, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { win.close { onOpen() } }) {
+                            Text("فتح الصفحة", color = pal.accent, fontSize = 16.sp, fontFamily = AppType.ui)
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
                         shown.forEach { a ->
@@ -3583,11 +3590,6 @@ private fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, o
                                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
                                     .background(if (current) pal.accent.copy(alpha = .12f) else Color.Transparent)
                                     .padding(horizontal = 8.dp, vertical = 4.dp))
-                        }
-                    }
-                    Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Start) {
-                        TextButton(onClick = { win.close { onOpen() } }) {
-                            Text("فتح في الصفحة", color = pal.accent, fontSize = 16.sp, fontFamily = AppType.ui)
                         }
                     }
                     Spacer(Modifier.navigationBarsPadding())
