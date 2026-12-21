@@ -94,8 +94,13 @@ class SearchPeekSheetTest {
 
         // Hold the first result. The row that carries the long-click action is the Surface, not the label inside it.
         val longable = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))
-        println("PEEK nodesWithOnLongClick=" + longable.fetchSemanticsNodes().size)
-        longable[0].performSemanticsAction(SemanticsActions.OnLongClick)
+        val nodes = longable.fetchSemanticsNodes()
+        println("PEEK nodesWithOnLongClick=" + nodes.size)
+        nodes.forEachIndexed { i, n -> println("PEEK longable[$i]=" + n.boundsInRoot) }
+        // The first long-clickable thing on screen is the search box itself; the results rows come after it.
+        val rowIndex = nodes.indexOfFirst { it.boundsInRoot.top > 400f }.coerceAtLeast(0)
+        println("PEEK pressing longable[$rowIndex]")
+        longable[rowIndex].performSemanticsAction(SemanticsActions.OnLongClick)
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
         println("PEEK after long click, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
         try {
