@@ -6,7 +6,6 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
@@ -104,9 +103,17 @@ class SearchPeekSheetTest {
         println("PEEK after semantics, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
         if (rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().isEmpty()) {
             val c = rows[0].boundsInRoot.center
-            rule.onAllNodes(isRoot())[0].performTouchInput { longClick(c, durationMillis = 1500) }
+            // Hold it by hand on a frozen clock: the test clock's own long click does not reach a row inside the list.
+            rule.mainClock.autoAdvance = false
+            rule.onAllNodes(isRoot())[0].performTouchInput {
+                down(c)
+                advanceEventTime(700)
+                up()
+            }
+            rule.mainClock.advanceTimeBy(1200)
+            rule.mainClock.autoAdvance = true
             rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
-            println("PEEK after gesture, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
+            println("PEEK after held press, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
         }
 
         val until2 = System.currentTimeMillis() + 10_000
