@@ -14,6 +14,7 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -92,13 +93,25 @@ class SearchPeekSheetTest {
         assertTrue("the search returned rows", rows.isNotEmpty())
 
         // Hold the first result: that is the sheet under test. The row merges its click and long-click actions.
+        val longable = rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick)).fetchSemanticsNodes()
+        println("PEEK nodesWithLongClick=" + longable.size)
         val row = rule.onAllNodesWithText("الآية", substring = true)[0]
+        println("PEEK rowBounds=" + row.fetchSemanticsNodes()[0].boundsInRoot)
         try {
-            row.performSemanticsAction(SemanticsActions.OnLongClick)
-        } catch (e: AssertionError) {
-            row.performTouchInput { longClick(durationMillis = 900) }
+            rule.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsActions.OnLongClick))[0]
+                .performSemanticsAction(SemanticsActions.OnLongClick)
+            println("PEEK semantics long click sent")
+        } catch (e: Throwable) {
+            println("PEEK semantics long click failed: " + e.message)
         }
-        rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); rule.waitForIdle()
+        rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
+        println("PEEK after semantics, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
+        if (rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().isEmpty()) {
+            val c = row.fetchSemanticsNodes()[0].boundsInRoot.center
+            rule.onAllNodes(isRoot())[0].performTouchInput { longClick(c, durationMillis = 1500) }
+            rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
+            println("PEEK after gesture, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
+        }
 
         val until2 = System.currentTimeMillis() + 10_000
         var open = rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes()
