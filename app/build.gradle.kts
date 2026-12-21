@@ -13,8 +13,8 @@ android {
         applicationId = "com.yousef.quran"
         minSdk = 31
         targetSdk = 36
-        versionCode = 102
-        versionName = "0.1.102"
+        versionCode = 103
+        versionName = "0.1.103"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     compileOptions {
