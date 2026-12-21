@@ -14,16 +14,27 @@ import org.json.JSONObject
 /**
  * The printed mushaf page, drawn from the KFGQPC Warsh page-glyph fonts.
  *
- * Everything here is in the printed page's own coordinates: a 571 x 814 page, a 476 px column whose
- * right edge sits at x = 550, body type 29 px, fifteen line slots. The layout constants were fitted
- * line by line against the printed pages, not guessed, and they are also written into the asset
- * (assets/mushaf-pages.json, key "layout") so the two cannot drift apart.
+ * The page is the printed page's own geometry: 571 x 814, a 476 px column ending at x = 550,
+ * body type 29.2 px, and per page the first line's centre and the pitch measured off the printed
+ * page. A line is drawn at the font's natural advances and the finished line is scaled
+ * horizontally - the glyph shapes and the advances narrow together, so the joins inside a word
+ * stay exactly as the font drew them. Nothing is scaled vertically.
+ *
+ * Lines that are short (the end of a surah) are centred instead of justified, and Al-Fatiha and
+ * the opening of Al-Baqara are centred throughout. The basmala is one step larger than the verses,
+ * condensed with the same factor, centred alone on its line.
  */
 object MushafPages {
 
     class Item(val basmala: Boolean, val glyphs: String)
 
-    class Page(val number: Int, val fontRange: Int, val leadingBasmala: Boolean, val items: List<Item>)
+    class Page(
+        val number: Int,
+        val fontRange: Int,
+        val top: Float,
+        val pitch: Float,
+        val items: List<Item>,
+    )
 
     private var pages: List<Page>? = null
     private var layout: JSONObject? = null
@@ -48,7 +59,8 @@ object MushafPages {
                 val s = raw.getString(j)
                 items.add(if (s == "B") Item(true, BASMALA.toString()) else Item(false, s))
             }
-            list.add(Page(o.getInt("p"), o.getInt("f"), o.getInt("b") == 1, items))
+            list.add(Page(o.getInt("p"), o.getInt("f"), o.getDouble("top").toFloat(),
+                o.getDouble("pitch").toFloat(), items))
         }
         pages = list
     }
@@ -64,25 +76,15 @@ object MushafPages {
         }
     }
 
-    /** Vertical centres, in page coordinates, for every item on the page. */
-    fun centres(page: Page): FloatArray {
-        val n = page.items.size
-        val nText = n - if (page.leadingBasmala) 1 else 0
-        val out = FloatArray(n)
-        val body = if (page.leadingBasmala) {
-            val shrink = (13 - nText) * 3.93f
-            val top = 165.5f + shrink
-            val bottom = 759.0f - shrink
-            val pitch = if (nText > 1) (bottom - top) / (nText - 1) else 0f
-            out[0] = 85.0f
-            for (i in 1 until n) out[i] = top + (i - 1) * pitch
-            return out
-        } else {
-            val pitch = if (nText > 1) (761.8f - 59.0f) / (nText - 1) else 0f
-            for (i in 0 until n) out[i] = 59.0f + i * pitch
-        }
-        return out
-    }
+    fun body(): Float = layout?.optDouble("body", 29.2)?.toFloat() ?: 29.2f
+    fun basSize(): Float = layout?.optDouble("bas_size", 35.0)?.toFloat() ?: 35.0f
+    fun lineScale(): Float = layout?.optDouble("line_scale", 0.918)?.toFloat() ?: 0.918f
+    fun shortShare(): Float = layout?.optDouble("short_share", 0.80)?.toFloat() ?: 0.80f
+    fun column(): Float = layout?.optDouble("width", 476.0)?.toFloat() ?: 476.0f
+    fun rightEdge(): Float = layout?.optDouble("right", 550.0)?.toFloat() ?: 550.0f
+    fun pageWidth(): Float = layout?.optDouble("page_w", 571.0)?.toFloat() ?: 571.0f
+    fun pageHeight(): Float = layout?.optDouble("page_h", 814.0)?.toFloat() ?: 814.0f
+    fun isCentredPage(p: Int): Boolean = p == 1 || p == 2
 }
 
 /**
@@ -103,45 +105,61 @@ fun MushafPageView(
     val body = remember(face) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = face
-            textSize = 29f
+            textSize = MushafPages.body()
             color = android.graphics.Color.BLACK
         }
     }
     val bas = remember(face) {
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = face
-            textSize = 83f
+            textSize = MushafPages.basSize()
             color = android.graphics.Color.BLACK
         }
     }
-    val centres = remember(page) { MushafPages.centres(page) }
 
     Canvas(modifier = modifier) {
-        val sx = size.width / 571f
-        val sy = size.height / 814f
+        val pw = MushafPages.pageWidth()
+        val ph = MushafPages.pageHeight()
+        val col = MushafPages.column()
+        val right = MushafPages.rightEdge()
+        val shortShare = MushafPages.shortShare()
+        val scaleCentred = MushafPages.lineScale()
+        val centredPage = MushafPages.isCentredPage(pageNumber)
+        val sx = size.width / pw
+        val sy = size.height / ph
         drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
             nc.save()
             nc.scale(sx, sy)
             for ((i, item) in page.items.withIndex()) {
-                val yc = centres[i]
+                val yc = page.top + i * page.pitch
                 if (item.basmala) {
                     val w = bas.measureText(item.glyphs)
-                    val x = (571f - w) / 2f
-                    nc.drawText(item.glyphs, x, yc - (bas.ascent() + bas.descent()) / 2f, bas)
+                    nc.save()
+                    nc.scale(scaleCentred, 1f)
+                    nc.drawText(item.glyphs, (pw / scaleCentred - w) / 2f,
+                        yc - (bas.ascent() + bas.descent()) / 2f, bas)
+                    nc.restore()
                     continue
                 }
                 val glyphs = item.glyphs
                 var total = 0f
                 for (ch in glyphs) total += body.measureText(ch.toString())
-                val k = if (total > 476f) 476f / total else 1f
-                var x = 550f - total * k
+                val centred = centredPage || total < shortShare * col
+                val factor = if (centred) scaleCentred else col / total
+                val width = total * factor
+                val left = if (centred) (pw - width) / 2f else right - width
+                nc.save()
+                nc.translate(left, 0f)
+                nc.scale(factor, 1f)
+                var x = 0f
                 val baseline = yc - (body.ascent() + body.descent()) / 2f
                 for (ch in glyphs) {
                     val s = ch.toString()
                     nc.drawText(s, x, baseline, body)
-                    x += body.measureText(s) * k
+                    x += body.measureText(s)
                 }
+                nc.restore()
             }
             nc.restore()
         }
