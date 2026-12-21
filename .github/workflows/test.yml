@@ -20,7 +20,7 @@ jobs:
 
       - name: Unit tests (Robolectric, real Compose screens)
         run: |
-          mkdir -p /downloads
+          sudo mkdir -p /downloads && sudo chown "$(id -u):$(id -g)" /downloads
           ./gradlew --no-daemon testDebugUnitTest
 
       - name: Upload reports
