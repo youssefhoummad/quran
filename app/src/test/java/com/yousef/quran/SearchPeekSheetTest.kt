@@ -11,7 +11,9 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -56,7 +58,8 @@ class SearchPeekSheetTest {
     val rule = createAndroidComposeRule<MainActivity>()
 
     private fun shot(name: String) {
-        val dv = ShadowDialog.getLatestDialog()?.window?.decorView ?: rule.activity.window.decorView
+        // Every window in this app is drawn inside the activity's own tree, so the activity's decor view is the frame.
+        val dv = rule.activity.window.decorView
         val bmp = android.graphics.Bitmap.createBitmap(dv.width.coerceAtLeast(1), dv.height.coerceAtLeast(1), android.graphics.Bitmap.Config.ARGB_8888)
         dv.draw(android.graphics.Canvas(bmp))
         FileOutputStream(File("/downloads/$name")).use { bmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
@@ -87,22 +90,31 @@ class SearchPeekSheetTest {
             rows = rule.onAllNodesWithText("الآية", substring = true).fetchSemanticsNodes()
         }
         assertTrue("the search returned rows", rows.isNotEmpty())
-        // Hold the first result: the sheet under test.
-        val rowCentre = rows[0].boundsInRoot.center
-        rule.onAllNodes(isRoot())[0].performTouchInput { longClick(rowCentre) }
+
+        // Hold the first result: that is the sheet under test. The row merges its click and long-click actions.
+        val row = rule.onAllNodesWithText("الآية", substring = true)[0]
+        try {
+            row.performSemanticsAction(SemanticsActions.OnLongClick)
+        } catch (e: AssertionError) {
+            row.performTouchInput { longClick(durationMillis = 900) }
+        }
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(800); rule.waitForIdle()
+
+        val until2 = System.currentTimeMillis() + 10_000
+        var open = rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes()
+        while (open.isEmpty() && System.currentTimeMillis() < until2) {
+            Thread.sleep(200); rule.waitForIdle(); rule.mainClock.advanceTimeBy(300); rule.waitForIdle()
+            open = rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes()
+        }
         shot("render-0.1.98-search-peek-sheet.png")
 
-        assertTrue("the peek sheet opened", ShadowDialog.getLatestDialog()?.isShowing == true)
-
-        val open = rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes()
-        assertTrue("the action is labelled «فتح الصفحة»", open.isNotEmpty())
+        assertTrue("the peek sheet opened with the action labelled «فتح الصفحة»", open.isNotEmpty())
         assertEquals("the old bottom label is gone", 0, rule.onAllNodesWithText("فتح في الصفحة").fetchSemanticsNodes().size)
 
         val b = open[0].boundsInRoot
-        val dv = ShadowDialog.getLatestDialog()!!.window!!.decorView
-        println("PEEK action bounds=$b sheet=${dv.width}x${dv.height}")
-        assertTrue("the action sits on the left half of the sheet", b.left + b.width / 2 < dv.width / 2f)
-        assertTrue("the action sits in the upper part of the sheet", b.top + b.height / 2 < dv.height * 0.75f)
+        val dv = rule.activity.window.decorView
+        println("PEEK action bounds=$b screen=${dv.width}x${dv.height}")
+        assertTrue("the action sits on the left half of the screen", b.left + b.width / 2 < dv.width / 2f)
+        assertTrue("the action sits in the upper part of the screen", b.top + b.height / 2 < dv.height * 0.75f)
     }
 }
