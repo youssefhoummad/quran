@@ -43,16 +43,13 @@ jobs:
             adb shell wm density
             adb shell settings put system font_scale 1.0
             adb logcat -c
-            # install and run by hand: connectedAndroidTest uninstalls the app afterwards, which
-            # takes its external files (and the screenshots) with it
-            adb install -r app/build/outputs/apk/debug/app-debug.apk
-            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-            adb shell am instrument -w -e class com.yousef.quran.PageShotsTest com.yousef.quran.test/androidx.test.runner.AndroidJUnitRunner
-            sleep 2
+            # gradle installs both APKs reliably on this slow emulator, and uninstalls them when it
+            # is done - the test puts the pictures in Pictures/quran-shots so they outlive that
+            ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace
             adb logcat -d -s MushafPage:* > logcat.txt || true
             mkdir -p shots
-            adb shell ls -l /storage/emulated/0/Android/data/com.yousef.quran/files/ || true
-            adb pull /storage/emulated/0/Android/data/com.yousef.quran/files/. shots/ || true
+            adb shell ls -l /sdcard/Pictures/quran-shots || true
+            adb pull /sdcard/Pictures/quran-shots/. shots/ || true
             ls -l shots
             cat logcat.txt
 
