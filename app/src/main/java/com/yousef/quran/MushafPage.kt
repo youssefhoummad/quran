@@ -2,6 +2,7 @@ package com.yousef.quran
 
 import android.content.Context
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
@@ -14,15 +15,14 @@ import org.json.JSONObject
 /**
  * The printed mushaf page, drawn from the KFGQPC Warsh page-glyph fonts.
  *
- * The page is the printed page's own geometry: 571 x 814, a 476 px column ending at x = 550,
- * body type 29.2 px, and per page the first line's centre and the pitch measured off the printed
- * page. A line is drawn at the font's natural advances and the finished line is scaled
- * horizontally - the glyph shapes and the advances narrow together, so the joins inside a word
- * stay exactly as the font drew them. Nothing is scaled vertically.
+ * The geometry is the printed page's: 571 x 814, a 476 px column ending at x = 550, body type
+ * 29.2 px, and per page the first line's centre and the pitch measured off the printed page.
  *
- * Lines that are short (the end of a surah) are centred instead of justified, and Al-Fatiha and
- * the opening of Al-Baqara are centred throughout. The basmala is one step larger than the verses,
- * condensed with the same factor, centred alone on its line.
+ * A line is measured by its INK, not by its advances: the printed page's glyphs overlap slightly,
+ * so an advance sum is wider than the ink and scaling by it under-condenses the line and makes the
+ * letters run together. The ink width is what the proof renderer scaled, and it is what is scaled
+ * here - one horizontal scale for the whole line, glyph shapes and positions together, so the joins
+ * inside a word stay exactly as the font drew them.
  */
 object MushafPages {
 
@@ -66,7 +66,6 @@ object MushafPages {
     }
 
     fun page(number: Int): Page? = pages?.getOrNull(number - 1)
-
     fun pageCount(): Int = pages?.size ?: 0
 
     fun face(context: Context, range: Int): Typeface = synchronized(faces) {
@@ -87,10 +86,6 @@ object MushafPages {
     fun isCentredPage(p: Int): Boolean = p == 1 || p == 2
 }
 
-/**
- * One printed page, scaled to whatever space it is given. No reflow: the lines are the printed
- * lines and the words are where the printed page puts them.
- */
 @Composable
 fun MushafPageView(
     context: Context,
@@ -127,6 +122,24 @@ fun MushafPageView(
         val centredPage = MushafPages.isCentredPage(pageNumber)
         val sx = size.width / pw
         val sy = size.height / ph
+        val box = Rect()
+
+        fun drawRun(nc: android.graphics.Canvas, paint: Paint, text: String, yc: Float, full: Boolean) {
+            paint.getTextBounds(text, 0, text.length, box)
+            val ink = box.width().toFloat().coerceAtLeast(1f)
+            val factor = if (full) col / ink else scaleCentred
+            val width = ink * factor
+            val left = if (full) right - width else (pw - width) / 2f
+            // centre the run on its ink, exactly as the proof renderer centred its strip
+            val baseline = yc - (box.top + box.bottom) / 2f
+            nc.save()
+            // place the ink's own left edge on the target left edge, then scale the run once
+            nc.translate(left - box.left * factor, baseline)
+            nc.scale(factor, 1f)
+            nc.drawText(text, 0f, 0f, paint)
+            nc.restore()
+        }
+
         drawIntoCanvas { canvas ->
             val nc = canvas.nativeCanvas
             nc.save()
@@ -134,32 +147,14 @@ fun MushafPageView(
             for ((i, item) in page.items.withIndex()) {
                 val yc = page.top + i * page.pitch
                 if (item.basmala) {
-                    val w = bas.measureText(item.glyphs)
-                    nc.save()
-                    nc.scale(scaleCentred, 1f)
-                    nc.drawText(item.glyphs, (pw / scaleCentred - w) / 2f,
-                        yc - (bas.ascent() + bas.descent()) / 2f, bas)
-                    nc.restore()
+                    drawRun(nc, bas, item.glyphs, yc, full = false)
                     continue
                 }
-                val glyphs = item.glyphs
-                var total = 0f
-                for (ch in glyphs) total += body.measureText(ch.toString())
-                val centred = centredPage || total < shortShare * col
-                val factor = if (centred) scaleCentred else col / total
-                val width = total * factor
-                val left = if (centred) (pw - width) / 2f else right - width
-                nc.save()
-                nc.translate(left, 0f)
-                nc.scale(factor, 1f)
-                var x = 0f
-                val baseline = yc - (body.ascent() + body.descent()) / 2f
-                for (ch in glyphs) {
-                    val s = ch.toString()
-                    nc.drawText(s, x, baseline, body)
-                    x += body.measureText(s)
-                }
-                nc.restore()
+                val text = item.glyphs
+                body.getTextBounds(text, 0, text.length, box)
+                val ink = box.width().toFloat()
+                val centred = centredPage || ink < shortShare * col
+                drawRun(nc, body, text, yc, full = !centred)
             }
             nc.restore()
         }
