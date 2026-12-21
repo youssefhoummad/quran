@@ -144,7 +144,9 @@ fun MushafPageView(
             for ((i, item) in page.items.withIndex()) {
                 val yc = page.top + i * page.pitch
                 val paint = if (item.basmala) bas else body
-                val text = item.glyphs
+                // the published glyph strings are in logical order; the page fonts are visual order,
+                // so the run is reversed before it is set - exactly as the proof renderer did
+                val text = item.glyphs.reversed()
                 val key = (text.hashCode().toLong() shl 24) xor (paint.textSize.toLong() shl 12) xor page.fontRange.toLong()
                 val bmp = MushafPages.lineBitmap(text, paint, key)
                 val full = !item.basmala && !centredPage && bmp.width >= shortShare * col
