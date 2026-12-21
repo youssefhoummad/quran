@@ -93,7 +93,7 @@ class SearchPeekSheetTest {
 
         // Hold the first result: that is the sheet under test.
         val row = rule.onAllNodesWithText("الآية", substring = true)[0]
-        println("PEEK rowBounds=" + row.fetchSemanticsNodes()[0].boundsInRoot)
+        println("PEEK rowBounds=" + rows[0].boundsInRoot)
         try {
             row.performSemanticsAction(SemanticsActions.OnLongClick)
             println("PEEK semantics long click sent")
@@ -103,7 +103,7 @@ class SearchPeekSheetTest {
         rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
         println("PEEK after semantics, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
         if (rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().isEmpty()) {
-            val c = row.fetchSemanticsNodes()[0].boundsInRoot.center
+            val c = rows[0].boundsInRoot.center
             rule.onAllNodes(isRoot())[0].performTouchInput { longClick(c, durationMillis = 1500) }
             rule.waitForIdle(); rule.mainClock.advanceTimeBy(900); rule.waitForIdle()
             println("PEEK after gesture, sheet=" + rule.onAllNodesWithText("فتح الصفحة").fetchSemanticsNodes().size)
