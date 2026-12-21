@@ -27,13 +27,16 @@ class PageShotsTest {
         out.mkdirs()
         Log.i("MushafPage", "SHOT start ${w.toInt()}x${h.toInt()} density=${dm.densityDpi} dir=${out.absolutePath}")
         for (p in intArrayOf(1, 2, 4, 604)) {
-            val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
-            val c = Canvas(bmp)
-            c.drawColor(android.graphics.Color.WHITE)
-            MushafPages.drawPage(c, ctx, p, w, h)
-            val f = File(out, "page-$p.png")
-            FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            Log.i("MushafPage", "SHOT page=$p file=${f.absolutePath} size=${bmp.width}x${bmp.height}")
+            for (uniform in booleanArrayOf(true, false)) {
+                val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
+                val c = Canvas(bmp)
+                c.drawColor(android.graphics.Color.WHITE)
+                MushafPages.drawPage(c, ctx, p, w, h, uniform)
+                val name = if (uniform) "page-$p.png" else "page-$p-before.png"
+                val f = File(out, name)
+                FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                Log.i("MushafPage", "SHOT page=$p uniform=$uniform file=${f.absolutePath} size=${bmp.width}x${bmp.height}")
+            }
         }
     }
 }

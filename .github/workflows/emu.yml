@@ -31,6 +31,7 @@ jobs:
           api-level: 34
           target: google_apis
           arch: x86_64
+          profile: pixel_6
           disable-animations: true
           emulator-boot-timeout: 1800
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -accel off
@@ -38,13 +39,21 @@ jobs:
             set -x
             adb shell wm size 1080x2400
             adb shell wm density 440
+            adb shell wm size
+            adb shell wm density
             adb shell settings put system font_scale 1.0
-            adb shell getprop ro.build.version.release
             adb logcat -c
-            ./gradlew --no-daemon :app:connectedDebugAndroidTest --stacktrace
-            adb logcat -d -s MushafPage:* AndroidRuntime:E > logcat.txt || true
+            # install and run by hand: connectedAndroidTest uninstalls the app afterwards, which
+            # takes its external files (and the screenshots) with it
+            adb install -r app/build/outputs/apk/debug/app-debug.apk
+            adb install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -e class com.yousef.quran.PageShotsTest \
+              com.yousef.quran.test/androidx.test.runner.AndroidJUnitRunner
+            sleep 2
+            adb logcat -d -s MushafPage:* > logcat.txt || true
             mkdir -p shots
-            adb pull /sdcard/Android/data/com.yousef.quran/files/. shots/ || true
+            adb shell ls -l /storage/emulated/0/Android/data/com.yousef.quran/files/ || true
+            adb pull /storage/emulated/0/Android/data/com.yousef.quran/files/. shots/ || true
             ls -l shots
             cat logcat.txt
 
@@ -56,4 +65,3 @@ jobs:
           path: |
             shots
             logcat.txt
-            app/build/reports/androidTests

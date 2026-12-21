@@ -124,7 +124,14 @@ object MushafPages {
      * drawing, and it is the only place it happens - the composable below calls it, and so does the
      * instrumented screenshot test, so a screenshot proves what the app itself draws.
      */
-    fun drawPage(nc: AndroidCanvas, context: Context, pageNumber: Int, width: Float, height: Float) {
+    fun drawPage(
+        nc: AndroidCanvas,
+        context: Context,
+        pageNumber: Int,
+        width: Float,
+        height: Float,
+        uniform: Boolean = true,
+    ) {
         load(context)
         val page = page(pageNumber) ?: return
         val p = paintsFor(context, page.fontRange)
@@ -141,23 +148,24 @@ object MushafPages {
         // One factor for both axes. Scaling x and y separately (width/571 vs height/814) stretches the
         // page on a tall phone - 1080x2400 gave 1.89 across and 2.95 down, so every word came out thin
         // and tall and the lines crowded. The page keeps its printed 571:814 shape and is centred.
-        val s = minOf(width / pw, height / ph)
-        val ox = (width - pw * s) / 2f
-        val oy = (height - ph * s) / 2f
+        val s = if (uniform) minOf(width / pw, height / ph) else width / pw
+        val ox = if (uniform) (width - pw * s) / 2f else 0f
+        val oy = if (uniform) (height - ph * s) / 2f else 0f
+        val sy = if (uniform) s else height / ph
 
-        val logOnce = synchronized(logged) { logged.add(pageNumber) }
+        val logOnce = synchronized(logged) { logged.add(pageNumber * 10 + if (uniform) 0 else 1) }
         if (logOnce) {
             val version = runCatching {
                 context.packageManager.getPackageInfo(context.packageName, 0).versionName
             }.getOrNull() ?: "?"
             Log.i(TAG, "draw v=$version page=$pageNumber font=${fontAsset(page.fontRange)} " +
                 "typeface=${body.typeface} body=${body.textSize} lines=${page.items.size} " +
-                "canvas=${width.toInt()}x${height.toInt()} scale=%.3f".format(s))
+                "canvas=${width.toInt()}x${height.toInt()} uniform=$uniform scale=%.3f sy=%.3f".format(s, sy))
         }
 
         nc.save()
         nc.translate(ox, oy)
-        nc.scale(s, s)
+        nc.scale(s, sy)
         for ((i, item) in page.items.withIndex()) {
             val yc = page.top + i * page.pitch
             val paint = if (item.basmala) bas else body
