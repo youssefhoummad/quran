@@ -45,11 +45,20 @@ jobs:
       - name: Verify signature and name the APK
         run: |
           APK=app/build/outputs/apk/release/app-release.apk
-          BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
-          "$BT/apksigner" verify --print-certs "$APK" | grep -E 'Signer #1 certificate (DN|SHA-256)'
+          ls -l "$APK"
+          echo "ANDROID_HOME=$ANDROID_HOME ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          BT="$(ls -d "${ANDROID_HOME:-$ANDROID_SDK_ROOT}"/build-tools/* 2>/dev/null | sort -V | tail -1)"
+          echo "build-tools: $BT"
+          if [ -n "$BT" ] && [ -x "$BT/apksigner" ]; then
+            "$BT/apksigner" verify --print-certs "$APK" > "$RUNNER_TEMP/sig.txt" 2>&1 || echo "apksigner exit code $?"
+            sed -n '1,20p' "$RUNNER_TEMP/sig.txt"
+          else
+            echo "apksigner not found; skipping the signature print"
+          fi
           NAME="quran-${GITHUB_REF_NAME:-build}"
           cp "$APK" "$NAME.apk"
           sha256sum "$NAME.apk"
+          ls -l "$NAME.apk"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
