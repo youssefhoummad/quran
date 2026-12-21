@@ -86,11 +86,6 @@ class SearchPeekSheetTest {
             Thread.sleep(250); rule.waitForIdle(); rule.mainClock.advanceTimeBy(500); rule.waitForIdle()
             rows = rule.onAllNodesWithText("الآية", substring = true).fetchSemanticsNodes()
         }
-        if (rows.isEmpty()) {
-            val seen = rule.onAllNodes(androidx.compose.ui.test.hasText("", substring = true)).fetchSemanticsNodes()
-                .mapNotNull { n -> n.config.getOrNull(androidx.compose.ui.semantics.SemanticsProperties.Text)?.joinToString(" | ") }
-            println("PEEK no rows; texts on screen: " + seen.take(20))
-        }
         assertTrue("the search returned rows", rows.isNotEmpty())
         // Hold the first result: the sheet under test.
         val rowCentre = rows[0].boundsInRoot.center
