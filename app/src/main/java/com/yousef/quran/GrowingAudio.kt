@@ -33,6 +33,8 @@ internal class GrowingFileSource(
 
     override fun getSize(): Long = if (fetch.totalSize > 0) fetch.totalSize else -1L
 
+    private fun fileExists(): Boolean = fetch.file.exists() || fetch.finalFile?.exists() == true
+
     override fun close() {
         closed = true
         synchronized(this) { runCatching { raf?.close() }; raf = null }
@@ -58,11 +60,22 @@ internal class GrowingFileSource(
         val available = (if (fetch.totalSize > 0) minOf(have, fetch.totalSize) else have) - position
         if (available <= 0) return -1
         val wanted = minOf(size.toLong(), available).toInt()
+        // The download creates its temporary file a moment after the player asks for the first bytes, and renames it
+        // into place when the body is complete. Wait for whichever of the two exists instead of failing on a file that
+        // is about to appear (the wait is outside the lock, so close() is never held up by it).
+        if (!fileExists()) {
+            val fileDeadline = System.currentTimeMillis() + timeoutMs
+            while (!fileExists()) {
+                if (closed) throw IOException("closed")
+                if (fetch.failed.get() || fetch.cancelled.get()) throw IOException("download failed")
+                if (System.currentTimeMillis() > fileDeadline) throw IOException("timed out waiting for audio file")
+                Thread.sleep(10)
+            }
+        }
         // One handle, kept open: the download renames the file into place when the body is complete, and an open handle
         // still reads the same bytes afterwards.
         val raf = synchronized(this) {
             raf ?: run {
-                // If the download finished before the first read, the .part has already been renamed into place.
                 val source = if (fetch.file.exists()) fetch.file else (fetch.finalFile ?: fetch.file)
                 RandomAccessFile(source, "r")
             }.also { raf = it }

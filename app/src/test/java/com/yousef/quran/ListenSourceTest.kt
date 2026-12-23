@@ -158,7 +158,7 @@ class ListenSourceTest {
         SlowAudioServer(chunks = 4, chunkBytes = 8 * 1024, delayMs = 50, withLength = false).use { server ->
             val dir = tempDir()
             val target = File(dir, "006.mp3")
-            val fetch = AudioFetch(File(target.path + ".part"))
+            val fetch = AudioFetch(File(target.path + ".part"), finalFile = target)
             val source = GrowingFileSource(fetch, timeoutMs = 5_000)
             val downloader = Thread { fetchAudio(server.url("/006.mp3"), target, fetch) }.also { it.isDaemon = true; it.start() }
             val started = System.currentTimeMillis()
