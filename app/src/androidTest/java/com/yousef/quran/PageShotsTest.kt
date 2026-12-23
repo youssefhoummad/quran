@@ -30,10 +30,11 @@ class PageShotsTest {
         val dm = ctx.resources.displayMetrics
         val w = dm.widthPixels.toFloat()
         val h = dm.heightPixels.toFloat()
-        val out = ctx.getExternalFilesDir(null) ?: File("/data/local/tmp")
-        out.mkdirs()
+        // The app's own files always exist; getExternalFilesDir can be null on a device whose external storage is not
+        // mounted yet, and the old fallback (/data/local/tmp) is not writable by the app, which failed the whole run.
+        val out = (ctx.getExternalFilesDir(null) ?: ctx.filesDir).apply { mkdirs() }
         Log.i("MushafPage", "SHOT start ${w.toInt()}x${h.toInt()} density=${dm.densityDpi} dir=${out.absolutePath}")
-        for (p in intArrayOf(1, 2, 4, 604)) {
+        for (p in intArrayOf(1, 2, 25, 604)) {
             val bmp = Bitmap.createBitmap(w.toInt(), h.toInt(), Bitmap.Config.ARGB_8888)
             val c = Canvas(bmp)
             c.drawColor(0xFFFFFDF6.toInt())

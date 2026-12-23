@@ -72,7 +72,6 @@ object MushafPages {
     }
 
     fun page(number: Int): Page? = pages?.getOrNull(number - 1)
-    fun pageCount(): Int = pages?.size ?: 0
 
     fun fontAsset(range: Int): String = "fonts/QCF4_Warsh_%02d_W.ttf".format(range.coerceIn(1, 50))
 

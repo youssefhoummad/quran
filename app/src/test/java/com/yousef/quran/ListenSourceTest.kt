@@ -150,10 +150,42 @@ class ListenSourceTest {
         }
     }
 
+    @Test
+    fun aStreamThatNeverSaysItsLengthStillPlaysToTheEnd() {
+        // A response with no Content-Length (chunked, or close-delimited like this one) leaves the fetch's totalSize at
+        // -1. The player must stop waiting for that size once the download has finished, or every read at the end of
+        // the file waits out the whole timeout and then fails.
+        SlowAudioServer(chunks = 4, chunkBytes = 8 * 1024, delayMs = 50, withLength = false).use { server ->
+            val dir = tempDir()
+            val target = File(dir, "006.mp3")
+            val fetch = AudioFetch(File(target.path + ".part"))
+            val source = GrowingFileSource(fetch, timeoutMs = 5_000)
+            val downloader = Thread { fetchAudio(server.url("/006.mp3"), target, fetch) }.also { it.isDaemon = true; it.start() }
+            val started = System.currentTimeMillis()
+            var pos = 0L
+            val buf = ByteArray(64 * 1024)
+            while (pos < server.total) {
+                val n = source.readAt(pos, buf, 0, buf.size)
+                if (n < 0) break
+                pos += n
+            }
+            val tookMs = System.currentTimeMillis() - started
+            downloader.join(10_000)
+            println("NOLENGTH total=${server.total} read=$pos tookMs=$tookMs finished=${fetch.finished.get()}")
+            assertEquals("every byte reached the player", server.total, pos)
+            assertTrue("the read did not wait for a size the server never sends", tookMs < 4_000)
+            assertEquals("the end of the file is the end", -1, source.readAt(pos, buf, 0, buf.size))
+            assertEquals("the file was saved whole", server.total, target.length())
+            source.close()
+            dir.deleteRecursively()
+        }
+    }
+
     private fun tempDir(): File = File.createTempFile("listen", "").let { it.delete(); it.mkdirs(); it }
 
     /** A one-request HTTP server that sends its body in chunks with a pause between them, like a CDN filling a buffer. */
-    private class SlowAudioServer(private val chunks: Int, private val chunkBytes: Int, private val delayMs: Long) : AutoCloseable {
+    private class SlowAudioServer(private val chunks: Int, private val chunkBytes: Int, private val delayMs: Long,
+                                  private val withLength: Boolean = true) : AutoCloseable {
         val total: Long = chunks.toLong() * chunkBytes
         val requests = AtomicLong(0)
         val sent = AtomicLong(0)
@@ -180,7 +212,9 @@ class ListenSourceTest {
                                     else -> 0
                                 }
                             }
-                            out.write(("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\nContent-Length: $total\r\nConnection: close\r\n\r\n").toByteArray())
+                            val length = if (withLength) "Content-Length: $total\r\n" else ""
+                            out.write(("HTTP/1.1 200 OK\r\nContent-Type: audio/mpeg\r\n$length" +
+                                "Connection: close\r\n\r\n").toByteArray())
                             out.flush()
                             repeat(chunks) {
                                 out.write(ByteArray(chunkBytes) { 7 })

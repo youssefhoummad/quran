@@ -44,7 +44,10 @@ internal class GrowingFileSource(
         // Wait for the bytes this read needs; the whole body is not required, only up to position + size.
         while (true) {
             val have = fetch.downloaded.get()
-            val complete = fetch.totalSize > 0 && have >= fetch.totalSize
+            // A finished download is complete even when the server never said how long the body is: a response with no
+            // Content-Length (a chunked or close-delimited one) leaves totalSize at -1, and waiting for a size that will
+            // never arrive made the player stall for the whole timeout and then fail on such a server.
+            val complete = fetch.finished.get() || (fetch.totalSize > 0 && have >= fetch.totalSize)
             if (have >= position + size || complete) break
             if (fetch.failed.get() || fetch.cancelled.get()) throw IOException("download failed")
             if (System.currentTimeMillis() > deadline) throw IOException("timed out waiting for audio")

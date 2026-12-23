@@ -44,6 +44,16 @@ class SessionSnapshotTest {
         assertEquals(snap.readingWrong, decoded.readingWrong)
     }
 
+    @Test fun aReviewWithoutTheMicrophoneStaysWithoutIt() {
+        // The choice is part of the session: after a rotation the review must come back silent, not start listening.
+        val words = pageWordSpans(page)
+        val silent = SessionSnapshot(memoActive = true, memoPage = 604, memoNoMic = true, memoTick = 3,
+            memoMarks = mapOf(words[0] to WordMark.Correct))
+        assertTrue(decodeSession(encodeSession(silent), page).memoNoMic)
+        val listening = SessionSnapshot(memoActive = true, memoPage = 604, memoTick = 3)
+        assertTrue(!decodeSession(encodeSession(listening), page).memoNoMic)
+    }
+
     @Test fun idleSessionEncodesToNoState() {
         val decoded = decodeSession(encodeSession(SessionSnapshot()), page)
         assertTrue(!decoded.memoActive && !decoded.readingActive)

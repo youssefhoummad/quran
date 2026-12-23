@@ -577,13 +577,13 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
     var sessionSnapshot by rememberSaveable { mutableStateOf("") }
     var sessionRestored by remember { mutableStateOf(false) }
     LaunchedEffect(memoActive, memoPage, memoStartIndex, memoCursor, memoStuck, memoSeeking, memoSeekAttempts,
-        memoSkipWords, memoTick, memoMarks, memoLive, memoManual, memoWrong, memoRed,
+        memoSkipWords, memoNoMic, memoTick, memoMarks, memoLive, memoManual, memoWrong, memoRed,
         readingActive, readingPage, readingFirst, readingLast, readingLive, readingShown, readingStuck, readingMini, readingWrong) {
         if (!sessionRestored) return@LaunchedEffect
         sessionSnapshot = if (memoActive || readingActive) encodeSession(SessionSnapshot(
             memoActive = memoActive, memoPage = memoPage, memoStartIndex = memoStartIndex, memoCursor = memoCursor,
             memoStuck = memoStuck, memoSeeking = memoSeeking, memoSeekAttempts = memoSeekAttempts,
-            memoSkipWords = memoSkipWords, memoTick = memoTick, memoMarks = memoMarks, memoLive = memoLive,
+            memoSkipWords = memoSkipWords, memoNoMic = memoNoMic, memoTick = memoTick, memoMarks = memoMarks, memoLive = memoLive,
             memoManual = memoManual, memoWrong = memoWrong, memoRed = memoRed,
             readingActive = readingActive, readingPage = readingPage, readingFirst = readingFirst,
             readingLast = readingLast, readingLive = readingLive, readingShown = readingShown,
@@ -598,7 +598,7 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
         if (s.memoActive) {
             memoActive = true; memoPage = s.memoPage; memoStartIndex = s.memoStartIndex; memoCursor = s.memoCursor
             memoStuck = s.memoStuck; memoSeeking = s.memoSeeking; memoSeekAttempts = s.memoSeekAttempts
-            memoSkipWords = s.memoSkipWords; memoTick = s.memoTick
+            memoSkipWords = s.memoSkipWords; memoNoMic = s.memoNoMic; memoTick = s.memoTick
             memoMarks = s.memoMarks; memoLive = s.memoLive; memoManual = s.memoManual; memoWrong = s.memoWrong; memoRed = s.memoRed
         }
         if (s.readingActive) {
@@ -606,7 +606,7 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
             readingLive = s.readingLive; readingShown = s.readingShown; readingStuck = s.readingStuck
             readingMini = s.readingMini; readingWrong = s.readingWrong
         }
-        if (s.memoActive || s.readingActive) {
+        if ((s.memoActive && !s.memoNoMic) || s.readingActive) {
             val granted = ContextCompat.checkSelfPermission(context, android.Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val engine = speechEngine
             if (granted && engine != null && engine.available && speechSessionGate.start()) engine.start()
@@ -1588,7 +1588,8 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
     }
     // Restart only while the activity is foregrounded and a user-started session remains active.
     LaunchedEffect(memoTick) {
-        if (memoTick > 0 && (memoActive || readingActive) && speechSessionGate.shouldContinue()) speechEngine?.start()
+        // A review the reader chose to do without the microphone never starts listening, whatever else changes.
+        if (memoTick > 0 && !memoNoMic && (memoActive || readingActive) && speechSessionGate.shouldContinue()) speechEngine?.start()
     }
     // Reading: the underline steps forward to the newest matched word, one word per step, so a word is never skipped on screen.
     LaunchedEffect(readingLive, readingActive) {
@@ -2221,6 +2222,9 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
             }
         }
     }
+    // The printed pages are a full screen of their own, not a dialog, so back has to close them: without this the
+    // system back left the whole app while the pages were still on screen.
+    BackHandler(enabled = showPrintedPages) { showPrintedPages = false }
     if (showPrintedPages) {
         val printedPager = rememberPagerState(initialPage = (selectedPage - 1).coerceIn(0, 603), pageCount = { 604 })
         Surface(Modifier.fillMaxSize(), color = pal.bg) {
@@ -2892,8 +2896,6 @@ internal class PageText(val text: AnnotatedString, private val ayahRanges: List<
     fun ayahAt(offset: Int): Ayah? = ayahRanges.firstOrNull { offset >= it.first && offset < it.second }?.third
     // The word under a tap or a long press: the gaps between words are not words.
     fun wordAt(offset: Int): WordSpan? = wordRanges.firstOrNull { offset >= it.first && offset < it.second }?.third
-    // The ayah medallion (۝) under a tap, by character offset.
-    fun markerAt(offset: Int): Ayah? = markerRanges.firstOrNull { offset >= it.first && offset < it.second }?.third
     /**
      * The ayah medallion under a finger. The medallion is drawn by the font from U+06DD followed by the
      * Arabic-Indic digits (۝١٤), and the ornament reaches well past those characters' own boxes, so the
@@ -4462,7 +4464,8 @@ private fun saveLastRead(context: Context, r: LastRead) {
 }
 
 private fun formatBytes(bytes: Long): String = when {
-    bytes >= 1024 * 1024 -> "%.1f ميغابايت".format(bytes / 1048576.0)
+    // Western digits whatever the phone's locale is: the app writes numbers in 0-9 everywhere.
+    bytes >= 1024 * 1024 -> "%.1f ميغابايت".format(java.util.Locale.US, bytes / 1048576.0)
     bytes >= 1024 -> "${bytes / 1024} كيلوبايت"
     else -> "$bytes بايت"
 }

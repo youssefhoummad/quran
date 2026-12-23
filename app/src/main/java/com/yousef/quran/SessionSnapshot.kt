@@ -13,6 +13,8 @@ internal class SessionSnapshot(
     var memoSeeking: Boolean = false,
     var memoSeekAttempts: Int = 0,
     var memoSkipWords: Int = 0,
+    // Review without the microphone: the session must come back silent after a rotation, not start listening.
+    var memoNoMic: Boolean = false,
     var memoTick: Int = 0,
     var memoMarks: Map<WordSpan, WordMark> = emptyMap(),
     var memoLive: Map<WordSpan, WordMark> = emptyMap(),
@@ -39,6 +41,7 @@ internal fun encodeSession(s: SessionSnapshot): String = buildString {
     if (s.memoActive) {
         put("mp", s.memoPage); put("msi", s.memoStartIndex); put("mc", s.memoCursor); put("mst", s.memoStuck)
         put("msk", if (s.memoSeeking) 1 else 0); put("msa", s.memoSeekAttempts); put("msw", s.memoSkipWords)
+        put("mnm", if (s.memoNoMic) 1 else 0)
         put("mt", s.memoTick)
         put("mm", s.memoMarks.entries.joinToString(",") { "${spanKey(it.key)}.${it.value.ordinal}" })
         put("ml", s.memoLive.entries.joinToString(",") { "${spanKey(it.key)}.${it.value.ordinal}" })
@@ -98,6 +101,7 @@ internal fun decodeSession(text: String, ayahs: List<Ayah>): SessionSnapshot {
             "msk" -> out.memoSeeking = v == "1"
             "msa" -> i?.let { out.memoSeekAttempts = it }
             "msw" -> i?.let { out.memoSkipWords = it }
+            "mnm" -> out.memoNoMic = v == "1"
             "mt" -> i?.let { out.memoTick = it }
             "mm" -> out.memoMarks = markMap(v)
             "ml" -> out.memoLive = markMap(v)

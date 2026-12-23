@@ -21,10 +21,24 @@ internal data class WordSpan(val ayah: Ayah, val index: Int, val start: Int, val
 
 private val WORD_RUN = Regex("[\\p{L}\\p{M}]+")
 
+// Every scan of an ayah folds each of its words through normalizeArabic, and the same ayah is scanned again for every
+// speech result (the whole page, to find a wrong ayah and to align the recitation) and every time a page's text is
+// rebuilt, which happens on each mark. The fold is the expensive part of that scan, and a word's folded form never
+// changes, so the most recent ones are kept. The cache is bounded, so it cannot grow with the mushaf.
+private const val NORM_CACHE_WORDS = 4096
+private val normCache = object : LinkedHashMap<String, String>(512, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?): Boolean = size > NORM_CACHE_WORDS
+}
+
+private fun normOf(word: String): String = synchronized(normCache) {
+    normCache[word] ?: (wordsOf(word).firstOrNull() ?: "").also { normCache[word] = it }
+}
+
 internal fun wordSpans(ayah: Ayah): List<WordSpan> {
     val out = ArrayList<WordSpan>()
     for (run in WORD_RUN.findAll(ayah.text)) {
-        val norm = wordsOf(run.value).firstOrNull() ?: continue
+        val norm = normOf(run.value)
+        if (norm.isEmpty()) continue
         out += WordSpan(ayah, out.size, run.range.first, run.range.last + 1, norm)
     }
     return out
