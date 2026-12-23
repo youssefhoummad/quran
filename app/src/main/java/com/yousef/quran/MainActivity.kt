@@ -3560,7 +3560,7 @@ private fun SearchHitRow(hit: QuranSearch.Hit, font: FontFamily?, onPeek: (Ayah)
         .combinedClickable(onClick = { onOpen(hit.ayah) }, onLongClick = { onPeek(hit.ayah) }),
         shape = RoundedCornerShape(18.dp), color = pal.surface) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            Text("${hit.ayah.surahName} - الآية ${westernNumber(hit.ayah.number)} · صفحة ${westernNumber(hit.ayah.page)}",
+            Text("${hit.ayah.surahName} - ${ayahCaption(hit.ayah)} · صفحة ${westernNumber(hit.ayah.page)}",
                 color = pal.accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(snippet, color = pal.ink, fontSize = 17.sp, lineHeight = 28.sp, fontFamily = AppType.quran(font))
@@ -3592,7 +3592,7 @@ private fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, o
                     // Her change: the sheet's one action now sits at the top, on the left edge of the sheet (the end side in
                     // RTL, not the start side), under the name «فتح الصفحة». The header keeps the start side.
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text("${target.surahName} - الآية ${westernNumber(target.number)}", color = pal.accent, fontSize = 15.sp,
+                        Text("${target.surahName} - ${ayahCaption(target)}", color = pal.accent, fontSize = 15.sp,
                             fontWeight = FontWeight.Bold, fontFamily = AppType.ui, modifier = Modifier.weight(1f))
                         TextButton(onClick = { win.close { onOpen() } }) {
                             Text("فتح الصفحة", color = pal.accent, fontSize = 16.sp, fontFamily = AppType.ui)
@@ -3602,7 +3602,7 @@ private fun AyahPeekWindow(ayahs: List<Ayah>, target: Ayah, font: FontFamily?, o
                     Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState())) {
                         shown.forEach { a ->
                             val current = a.number == target.number && a.surah == target.surah
-                            Text("الآية ${westernNumber(a.number)}", color = pal.muted, fontSize = 12.sp, fontFamily = AppType.ui,
+                            Text(ayahCaption(a), color = pal.muted, fontSize = 12.sp, fontFamily = AppType.ui,
                                 modifier = Modifier.padding(top = 6.dp))
                             Text(a.text, color = if (current) pal.ink else pal.ink.copy(alpha = 0.7f), fontSize = 24.sp, lineHeight = 42.sp,
                                 fontFamily = AppType.quran(font),
@@ -4086,6 +4086,11 @@ private fun PlayGlyph(color: Color, modifier: Modifier = Modifier) {
 }
 
 private fun westernNumber(number: Int): String = number.toString()
+
+// Al-Fatiha's basmala is ayah 0 in the data (it carries no medallion of its own), so a search hit or a peek on it is
+// named rather than numbered: «الآية 0» is not a verse and reads as a mistake.
+internal fun ayahCaption(ayah: Ayah): String =
+    if (ayah.number == 0) "البسملة" else "الآية ${westernNumber(ayah.number)}"
 
 // Arabic-Indic digits (٠١٢٣٤٥٦٧٨٩) for the reading-tracking sheet.
 private fun arabicIndic(number: Int): String = number.toString().map { if (it in '0'..'9') '٠' + (it - '0') else it }.joinToString("")
