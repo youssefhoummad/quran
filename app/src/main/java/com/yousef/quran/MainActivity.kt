@@ -513,6 +513,9 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
     var memoStartIndex by remember { mutableIntStateOf(0) }
     var memoActive by remember { mutableStateOf(false) }
     var memoInFlight by remember { mutableStateOf(false) }
+    // A review that runs without the microphone: the same hidden words, revealed by her own taps, for a phone whose
+    // speech service cannot do Arabic. Nothing about the listening path changes.
+    var memoNoMic by remember { mutableStateOf(false) }
     var memoTick by remember { mutableIntStateOf(0) }
     var memoCursor by remember { mutableIntStateOf(0) }
     // Words heard in this review, with their mark (correct, unclear or wrong): committed by a final result, and
@@ -638,9 +641,6 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
     val numberedAyahs = remember(ayahs) { ayahs.filter { it.number > 0 } }
     // Words of the page being read (reading tracking), and the words the review still has to hear, from its start ayah on.
     val readingWords = remember(ayahsByPage, readingPage) { pageWordSpans(ayahsByPage[readingPage].orEmpty()) }
-    // A review that runs without the microphone: the same hidden words, revealed by her own taps, for a phone whose
-    // speech service cannot do Arabic. Nothing about the listening path changes.
-    var memoNoMic by remember { mutableStateOf(false) }
     val reviewWordList = remember(ayahsByPage, memoPage, memoStartIndex, memoSkipWords) { reviewWords(ayahsByPage[memoPage].orEmpty(), memoStartIndex).drop(memoSkipWords) }
     // Start of reading: the ayah last tapped on this page if there is one, otherwise the first numbered ayah of the page.
     val readingStart = remember(ayahsByPage, selectedPage, selectedSurah, selectedAyah) {

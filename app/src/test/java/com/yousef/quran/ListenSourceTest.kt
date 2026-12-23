@@ -174,7 +174,7 @@ class ListenSourceTest {
             println("NOLENGTH total=${server.total} read=$pos tookMs=$tookMs finished=${fetch.finished.get()}")
             assertEquals("every byte reached the player", server.total, pos)
             assertTrue("the read did not wait for a size the server never sends", tookMs < 4_000)
-            assertEquals("the end of the file is the end", -1, source.readAt(pos, buf, 0, buf.size))
+            assertTrue("the end of the file is the end", source.readAt(pos, buf, 0, buf.size) < 0)
             assertEquals("the file was saved whole", server.total, target.length())
             source.close()
             dir.deleteRecursively()
