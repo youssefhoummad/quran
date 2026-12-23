@@ -512,7 +512,6 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
     var memoPage by remember { mutableIntStateOf(0) }
     var memoStartIndex by remember { mutableIntStateOf(0) }
     var memoActive by remember { mutableStateOf(false) }
-    var memoInFlight by remember { mutableStateOf(false) }
     // A review that runs without the microphone: the same hidden words, revealed by her own taps, for a phone whose
     // speech service cannot do Arabic. Nothing about the listening path changes.
     var memoNoMic by remember { mutableStateOf(false) }
@@ -670,7 +669,7 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
     fun memoStop(note: String) {
         // The end of a review is one of the few moments worth saying out loud.
         if (memoActive) announce(note)
-        memoActive = false; memoNoMic = false; memoInFlight = false; memoNote = note; memoWrong = null
+        memoActive = false; memoNoMic = false; memoNote = note; memoWrong = null
         micPurpose = ""; speechSessionGate.stop(); speechEngine?.stop(); speechStatus = ""; recogWarning = ""
     }
     fun readingStop(note: String) {
@@ -784,10 +783,9 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
         val lineHeightEm = pageLineHeightEm(landscape)
         // Verses she opened by tapping during the review: shown in the faint ink, so they help without giving the answer.
         val faintHere: Set<Ayah> = if (memoActive && pageNumber == memoPage) memoManual else emptySet()
-        val markersHere = emptySet<String>()
-        val pageText = remember(pageAyahs, pageSize, font, highlightAyah, hiddenHere, marksHere, underlineHere, pal, bannerWidth, faintHere, markersHere) {
+        val pageText = remember(pageAyahs, pageSize, font, highlightAyah, hiddenHere, marksHere, underlineHere, pal, bannerWidth, faintHere) {
             buildPageText(pageAyahs, pageSize, highlightAyah, hiddenHere, marksHere, underlineHere, pal.ink, pal.accent,
-                pal, font, density, bannerWidth, faintHere, onSurahTap = { surahInfoFor = it }, markerAyahs = markersHere)
+                pal, font, density, bannerWidth, faintHere, onSurahTap = { surahInfoFor = it })
         }
         // Pages 1 and 2 (the opening of the Quran) are centred, both ways. Other pages stay justified.
         val centered = pageNumber <= 2
@@ -1116,7 +1114,6 @@ private fun ReaderScreen(themeMode: String, onThemeMode: (String) -> Unit, textS
         if (text.isNotBlank()) recogWarning = ""
     }
     fun onSpeechFatal(message: String) {
-        memoInFlight = false
         // The "this phone cannot do Arabic" note is said once per app run: repeating it on every attempt is what she
         // asked us to stop doing.
         val text = if (message == SPEECH_NO_ARABIC && !SpeechNoticeOnce.firstTime(message)) "" else message
@@ -2990,11 +2987,7 @@ internal fun buildPageText(ayahs: List<Ayah>, textSize: Float, highlight: String
                           marks: Map<WordSpan, WordMark>, underlined: WordSpan?, ink: Color, accent: Color,
                           pal: Palette, font: FontFamily?, density: Density, bannerWidth: Dp,
                           faintAyahs: Set<Ayah> = emptySet(),
-                          onSurahTap: (Int) -> Unit = {},
-                          // "surah:ayah" of the ayat whose end marker belongs to this page. Empty means every ayah keeps
-                          // its marker (the printed pagination). A page that cuts an ayah keeps the marker on the page
-                          // that holds the ayah's last word.
-                          markerAyahs: Set<String> = emptySet()): PageText {
+                          onSurahTap: (Int) -> Unit = {}): PageText {
     val ranges = ArrayList<Triple<Int, Int, Ayah>>()
     val ayahOffset = HashMap<String, Int>()
     val wordOffset = HashMap<WordSpan, Int>()
@@ -3092,16 +3085,16 @@ internal fun buildPageText(ayahs: List<Ayah>, textSize: Float, highlight: String
                 val restHasWords = spans.any { it.start >= opener }
                 withStyle(ParagraphStyle(textAlign = TextAlign.Center)) {
                     appendWords(ayah, spans, base, 0, opener, normalSpaces = true)
-                    if (!restHasWords && (markerAyahs.isEmpty() || "${ayah.surah}:${ayah.number}" in markerAyahs)) appendMarker(ayah, base, normalSpaces = true)
+                    if (!restHasWords) appendMarker(ayah, base, normalSpaces = true)
                 }
                 if (restHasWords) {
                     val restStart = (opener until ayah.text.length).firstOrNull { !ayah.text[it].isWhitespace() } ?: opener
                     appendWords(ayah, spans, base, restStart, ayah.text.length, normalSpaces = false)
-                    if (markerAyahs.isEmpty() || "${ayah.surah}:${ayah.number}" in markerAyahs) appendMarker(ayah, base, normalSpaces = false)
+                    appendMarker(ayah, base, normalSpaces = false)
                 }
             } else {
                 appendWords(ayah, spans, base, 0, ayah.text.length, normalSpaces = false)
-                if (markerAyahs.isEmpty() || "${ayah.surah}:${ayah.number}" in markerAyahs) appendMarker(ayah, base, normalSpaces = false)
+                appendMarker(ayah, base, normalSpaces = false)
             }
             ranges += Triple(start, length, ayah)
             // The space between two ayat is narrow as well. The basmala line ends with a line break, so no space follows it.
